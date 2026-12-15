@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String             @id @default(cuid())
+  email        String             @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  calculations ZakatCalculation[]
+}
+
+model ZakatCalculation {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year            Int
+  hijriYear       Int?
+  currency        String   @default("USD")
+  nisabStandard   String   @default("SILVER") // "SILVER" (595g) or "GOLD" (85g)
+  goldPrice       Float?   @default(0)
+  silverPrice     Float?   @default(0)
+  nisabThreshold  Float    @default(0)
+  isZakatEligible Boolean  @default(false)
+  assetTotal      Float    @default(0)
+  liabilityTotal  Float    @default(0)
+  netWorth        Float    @default(0)
+  zakatDue        Float    @default(0)
+  assetsJson      String   // Serialized JSON of asset items
+  liabilitiesJson String   // Serialized JSON of liability items
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, year])
+  @@index([userId])
+}
