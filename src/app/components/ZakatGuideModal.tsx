@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CheckCircle2, XCircle, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, XCircle, Users, Scale } from "lucide-react";
 
 export default function ZakatGuideModal() {
   return (
@@ -80,6 +80,10 @@ export default function ZakatGuideModal() {
               <span className="text-emerald-500 font-bold">✓</span>
               <span><strong>Receivables:</strong> Good debts owed to you that are expected to be repaid.</span>
             </li>
+            <li className="flex items-start gap-1.5">
+              <span className="text-emerald-500 font-bold">✓</span>
+              <span><strong>HSA Balance:</strong> Cash and invested balance in your Health Savings Account. It is owned by you and carries over year to year.</span>
+            </li>
           </ul>
         </div>
 
@@ -109,8 +113,31 @@ export default function ZakatGuideModal() {
               <span className="text-slate-400 font-bold">✗</span>
               <span><strong>Long-term Mortgage Non-Current:</strong> Outstanding principal not due this month/year.</span>
             </li>
+            <li className="flex items-start gap-1.5">
+              <span className="text-slate-400 font-bold">✗</span>
+              <span><strong>FSA Balance:</strong> Flexible Spending Account funds are earmarked for medical expenses, controlled by the employer plan, and may be forfeited if unused, so they are not fully owned.</span>
+            </li>
           </ul>
         </div>
+      </div>
+
+      {/* Debatable Assets */}
+      <div className="bg-white rounded-2xl p-5 border border-amber-200 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
+          <Scale className="w-5 h-5 text-amber-600" />
+          Scholarly Differences (Debatable)
+        </div>
+        <p className="text-xs text-slate-500">
+          Scholars differ on these. Follow your own scholar&apos;s guidance.
+        </p>
+        <ul className="text-xs text-slate-600 space-y-2">
+          <li className="flex items-start gap-1.5">
+            <span className="text-amber-500 font-bold">?</span>
+            <span>
+              <strong>401(k) Balance:</strong> Many scholars include the vested balance you can access, and allow deducting the estimated early-withdrawal penalty and income tax. Others hold that Zakat is not due until the funds are actually accessible.
+            </span>
+          </li>
+        </ul>
       </div>
 
       {/* 8 Categories of Recipients */}

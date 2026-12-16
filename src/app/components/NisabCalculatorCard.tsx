@@ -126,7 +126,7 @@ export default function NisabCalculatorCard({
               </div>
             </div>
             <div>
-              <span className="text-[10px] text-slate-500 block mb-0.5">Gold Price (1g 24K)</span>
+              <span className="text-[10px] text-slate-500 block mb-0.5">Gold Price (1g 22K)</span>
               <div className="relative">
                 <span className="absolute left-2.5 top-2 text-xs text-slate-400 font-bold">{currencyConfig.symbol}</span>
                 <input

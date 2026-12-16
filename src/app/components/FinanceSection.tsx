@@ -10,6 +10,8 @@ interface FinanceSectionProps {
   onChange: (items: FinanceItem[]) => void;
   currencyConfig: CurrencyConfig;
   availableCategories: string[];
+  // Read-only row pinned at the top of the list, counted in the section total
+  pinnedRow?: { label: string; amount: number; actionLabel: string; onAction: () => void };
 }
 
 export default function FinanceSection({
@@ -19,9 +21,11 @@ export default function FinanceSection({
   onChange,
   currencyConfig,
   availableCategories,
+  pinnedRow,
 }: FinanceSectionProps) {
   const isAssets = type === "assets";
-  const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const total =
+    items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) + (pinnedRow?.amount || 0);
 
   const addItem = () => {
     const newItem: FinanceItem = {
@@ -89,6 +93,25 @@ export default function FinanceSection({
 
       {/* Item List */}
       <div className="p-4 sm:p-5 space-y-3 flex-1 overflow-y-auto max-h-[500px]">
+        {pinnedRow && (
+          <div className="p-3 bg-amber-50 border border-amber-200/70 rounded-xl flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-amber-900">{pinnedRow.label}</p>
+              <button
+                type="button"
+                onClick={pinnedRow.onAction}
+                className="text-[11px] text-amber-700 hover:text-amber-900 underline cursor-pointer"
+              >
+                {pinnedRow.actionLabel}
+              </button>
+            </div>
+            <span className="text-sm font-bold text-slate-900">
+              {currencyConfig.symbol}{" "}
+              {pinnedRow.amount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            </span>
+          </div>
+        )}
+
         {items.length === 0 ? (
           <div className="text-center py-8 text-slate-400">
             <p className="text-xs">No items added yet.</p>

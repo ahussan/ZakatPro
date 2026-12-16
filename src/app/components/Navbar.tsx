@@ -2,12 +2,14 @@
 
 import { UserSession } from "@/types/zakat";
 import { CURRENCIES } from "@/lib/constants";
-import { LogIn, LogOut, User, BookOpen, Calculator, History, Coins } from "lucide-react";
+import { LogIn, LogOut, User, BookOpen, Calculator, History, Coins, Gem } from "lucide-react";
+
+type Tab = "calculator" | "gold" | "history" | "guide";
 
 interface NavbarProps {
   user: UserSession | null;
-  activeTab: "calculator" | "history" | "guide";
-  setActiveTab: (tab: "calculator" | "history" | "guide") => void;
+  activeTab: Tab;
+  setActiveTab: (tab: Tab) => void;
   currency: string;
   setCurrency: (currency: string) => void;
   onOpenAuth: () => void;
@@ -61,6 +63,17 @@ export default function Navbar({
             >
               <Calculator className="w-3.5 h-3.5" />
               Calculator
+            </button>
+            <button
+              onClick={() => setActiveTab("gold")}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                activeTab === "gold"
+                  ? "bg-white text-emerald-700 shadow-xs font-semibold"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Gem className="w-3.5 h-3.5" />
+              Gold
             </button>
             <button
               onClick={() => setActiveTab("history")}
@@ -149,6 +162,15 @@ export default function Navbar({
           >
             <Calculator className="w-3.5 h-3.5" />
             Calculator
+          </button>
+          <button
+            onClick={() => setActiveTab("gold")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${
+              activeTab === "gold" ? "text-emerald-700 font-bold bg-emerald-50" : "text-slate-600"
+            }`}
+          >
+            <Gem className="w-3.5 h-3.5" />
+            Gold
           </button>
           <button
             onClick={() => setActiveTab("history")}

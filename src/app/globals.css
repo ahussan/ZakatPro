@@ -32,6 +32,11 @@ body {
 }
 
 /* Print styles */
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
 @media print {
   body {
     background-color: #ffffff;

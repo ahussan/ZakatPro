@@ -3,6 +3,7 @@ export interface FinanceItem {
   name: string;
   amount: number;
   category?: string;
+  weightGrams?: number; // set only for items created in the Gold tab
   notes?: string;
 }
 
@@ -43,6 +44,12 @@ export interface SavedCalculation {
   notes?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface LiveMetalPrices {
+  updatedAt: string; // ISO timestamp of the quote
+  usdPerGram: { gold: number; silver: number };
+  rates: Record<string, number>; // USD -> currency code
 }
 
 export interface UserSession {

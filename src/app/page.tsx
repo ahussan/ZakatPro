@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Navbar from "./components/Navbar";
 import Header from "./components/Header";
 import NisabCalculatorCard from "./components/NisabCalculatorCard";
@@ -9,6 +9,8 @@ import CalculationSummary from "./components/CalculationSummary";
 import YearSelectorBar from "./components/YearSelectorBar";
 import YearlyHistoryView from "./components/YearlyHistoryView";
 import ZakatGuideModal from "./components/ZakatGuideModal";
+import GoldCalculatorView from "./components/GoldCalculatorView";
+import BalanceSheetPrint from "./components/BalanceSheetPrint";
 import AuthModal from "./components/AuthModal";
 import GoldSilverModal from "./components/GoldSilverModal";
 
@@ -17,6 +19,7 @@ import {
   NisabStandard,
   SavedCalculation,
   UserSession,
+  LiveMetalPrices,
 } from "@/types/zakat";
 import {
   CURRENCIES,
@@ -26,11 +29,13 @@ import {
   LIABILITY_CATEGORIES,
   SILVER_NISAB_GRAMS,
   GOLD_NISAB_GRAMS,
+  GOLD_PRICE_PURITY,
 } from "@/lib/constants";
 
 export default function Page() {
   // Navigation & Auth States
-  const [activeTab, setActiveTab] = useState<"calculator" | "history" | "guide">("calculator");
+  const [activeTab, setActiveTab] = useState<"calculator" | "gold" | "history" | "guide">("calculator");
+  const [financeTab, setFinanceTab] = useState<"assets" | "liabilities">("assets");
   const [user, setUser] = useState<UserSession | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [goldModalOpen, setGoldModalOpen] = useState(false);
@@ -50,6 +55,8 @@ export default function Page() {
 
   // Items States
   const [assets, setAssets] = useState<FinanceItem[]>(DEFAULT_ASSETS);
+  // Gold line items from the Gold tab. Saved inside the assets list (identified by weightGrams).
+  const [goldItems, setGoldItems] = useState<FinanceItem[]>([]);
   const [liabilities, setLiabilities] = useState<FinanceItem[]>(DEFAULT_LIABILITIES);
 
   // Cloud Records States
@@ -57,12 +64,38 @@ export default function Page() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatusMessage, setSaveStatusMessage] = useState<string | null>(null);
 
-  // Update metal prices when currency changes
+  // Live metal prices (cached server-side for 24h)
+  const [livePrices, setLivePrices] = useState<LiveMetalPrices | null>(null);
+  const pendingSavedPrices = useRef<{ gold?: number | null; silver?: number | null } | null>(null);
+
   useEffect(() => {
+    fetch("/api/metal-prices")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.usdPerGram && data?.rates && data?.updatedAt) setLivePrices(data);
+      })
+      .catch((e) => console.error("Live metal prices error:", e));
+  }, []);
+
+  // Update metal prices when currency or live prices change
+  useEffect(() => {
+    if (pendingSavedPrices.current) {
+      const saved = pendingSavedPrices.current;
+      pendingSavedPrices.current = null;
+      if (saved.gold) setGoldPrice(saved.gold);
+      if (saved.silver) setSilverPrice(saved.silver);
+      return;
+    }
     const config = CURRENCIES[currency] || CURRENCIES.USD;
-    setSilverPrice(config.defaultSilverPrice);
-    setGoldPrice(config.defaultGoldPrice);
-  }, [currency]);
+    const rate = livePrices?.rates[currency];
+    if (livePrices && rate) {
+      setGoldPrice(Math.round(livePrices.usdPerGram.gold * GOLD_PRICE_PURITY * rate * 100) / 100);
+      setSilverPrice(Math.round(livePrices.usdPerGram.silver * rate * 100) / 100);
+    } else {
+      setSilverPrice(config.defaultSilverPrice);
+      setGoldPrice(config.defaultGoldPrice);
+    }
+  }, [currency, livePrices]);
 
   // Load session & calculations on mount
   const fetchSession = useCallback(async () => {
@@ -102,7 +135,10 @@ export default function Page() {
   }, [user, fetchCalculations]);
 
   // Financial Calculations
-  const assetTotal = assets.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const goldTotal = goldItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const allAssets = [...assets, ...goldItems];
+  const assetTotal =
+    assets.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) + goldTotal;
   const liabilityTotal = liabilities.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const rawNetWorth = assetTotal - liabilityTotal;
   const netWorth = Math.max(0, rawNetWorth);
@@ -110,7 +146,7 @@ export default function Page() {
   const nisabThreshold =
     nisabStandard === "SILVER"
       ? SILVER_NISAB_GRAMS * silverPrice
-      : GOLD_NISAB_GRAMS * goldPrice;
+      : GOLD_NISAB_GRAMS * (goldPrice / GOLD_PRICE_PURITY); // Nisab is 85g of pure (24K) gold
 
   const isEligible = netWorth >= nisabThreshold && netWorth > 0;
   const zakatDue = isEligible ? netWorth * 0.025 : 0;
@@ -149,7 +185,7 @@ export default function Page() {
         liabilityTotal,
         netWorth,
         zakatDue,
-        assets,
+        assets: allAssets,
         liabilities,
         notes,
       };
@@ -183,12 +219,19 @@ export default function Page() {
   const handleLoadCalculation = (calc: SavedCalculation) => {
     setSelectedYear(calc.year);
     if (calc.hijriYear) setHijriYear(calc.hijriYear);
-    if (calc.currency) setCurrency(calc.currency);
+    if (calc.currency && CURRENCIES[calc.currency] && calc.currency !== currency) {
+      // Currency change triggers a price refresh; keep the saved prices instead
+      pendingSavedPrices.current = { gold: calc.goldPrice, silver: calc.silverPrice };
+      setCurrency(calc.currency);
+    }
     if (calc.nisabStandard) setNisabStandard(calc.nisabStandard as NisabStandard);
     if (calc.goldPrice) setGoldPrice(calc.goldPrice);
     if (calc.silverPrice) setSilverPrice(calc.silverPrice);
     if (calc.notes) setNotes(calc.notes);
-    if (calc.assets && Array.isArray(calc.assets)) setAssets(calc.assets);
+    if (calc.assets && Array.isArray(calc.assets)) {
+      setAssets(calc.assets.filter((a) => a.weightGrams === undefined));
+      setGoldItems(calc.assets.filter((a) => a.weightGrams !== undefined));
+    }
     if (calc.liabilities && Array.isArray(calc.liabilities)) setLiabilities(calc.liabilities);
 
     setActiveTab("calculator");
@@ -213,6 +256,7 @@ export default function Page() {
   const handleReset = () => {
     if (confirm("Reset all asset and liability fields to default values?")) {
       setAssets(DEFAULT_ASSETS);
+      setGoldItems([]);
       setLiabilities(DEFAULT_LIABILITIES);
       setNotes("");
     }
@@ -267,12 +311,32 @@ export default function Page() {
         savedYearsCount={savedCalculations.length}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:hidden">
         <Header />
 
         {/* Tab 1: Calculator */}
         {activeTab === "calculator" && (
           <div className="space-y-6">
+            {/* Gold price (22K) with quote timestamp */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 bg-amber-50 border border-amber-200/70 rounded-xl px-4 py-2">
+              <span className="font-semibold text-amber-800">Gold (22K) per gram:</span>
+              <span className="font-bold text-slate-900">
+                {currencyConfig.symbol}{" "}
+                {(livePrices?.rates[currency]
+                  ? livePrices.usdPerGram.gold * GOLD_PRICE_PURITY * livePrices.rates[currency]
+                  : goldPrice
+                ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              <span className="text-slate-500">
+                {livePrices
+                  ? `as of ${new Date(livePrices.updatedAt).toLocaleString(undefined, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })} (refreshed daily)`
+                  : "approximate default, live price unavailable"}
+              </span>
+            </div>
+
             <YearSelectorBar
               selectedYear={selectedYear}
               setSelectedYear={setSelectedYear}
@@ -298,25 +362,57 @@ export default function Page() {
               onOpenGoldModal={() => setGoldModalOpen(true)}
             />
 
-            {/* Side-by-side Finance Sections */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-              <FinanceSection
-                title="Zakatable Assets"
-                type="assets"
-                items={assets}
-                onChange={setAssets}
-                currencyConfig={currencyConfig}
-                availableCategories={ASSET_CATEGORIES}
-              />
+            {/* Assets / Liabilities tabs */}
+            <div className="max-w-3xl mx-auto">
+              <div role="tablist" className="flex gap-1 border-b border-slate-200 mb-4 no-print">
+                {(
+                  [
+                    { id: "assets", label: "Zakatable Assets", count: assets.length },
+                    { id: "liabilities", label: "Deductible Liabilities", count: liabilities.length },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    aria-selected={financeTab === tab.id}
+                    onClick={() => setFinanceTab(tab.id)}
+                    className={`px-4 py-2.5 text-sm font-semibold -mb-px border-b-2 transition-colors cursor-pointer ${
+                      financeTab === tab.id
+                        ? "border-emerald-600 text-emerald-700"
+                        : "border-transparent text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {tab.label}
+                    <span className="ml-1.5 text-xs font-medium text-slate-400">{tab.count}</span>
+                  </button>
+                ))}
+              </div>
 
-              <FinanceSection
-                title="Deductible Liabilities"
-                type="liabilities"
-                items={liabilities}
-                onChange={setLiabilities}
-                currencyConfig={currencyConfig}
-                availableCategories={LIABILITY_CATEGORIES}
-              />
+              {financeTab === "assets" ? (
+                <FinanceSection
+                  title="Zakatable Assets"
+                  type="assets"
+                  items={assets}
+                  onChange={setAssets}
+                  currencyConfig={currencyConfig}
+                  availableCategories={ASSET_CATEGORIES}
+                  pinnedRow={{
+                    label: "Gold (calculated in Gold tab)",
+                    amount: goldTotal,
+                    actionLabel: "Edit in Gold tab",
+                    onAction: () => setActiveTab("gold"),
+                  }}
+                />
+              ) : (
+                <FinanceSection
+                  title="Deductible Liabilities"
+                  type="liabilities"
+                  items={liabilities}
+                  onChange={setLiabilities}
+                  currencyConfig={currencyConfig}
+                  availableCategories={LIABILITY_CATEGORIES}
+                />
+              )}
             </div>
 
             {/* Results & Actions Summary */}
@@ -339,7 +435,12 @@ export default function Page() {
           </div>
         )}
 
-        {/* Tab 2: Yearly Records History */}
+        {/* Gold line items */}
+        {activeTab === "gold" && (
+          <GoldCalculatorView items={goldItems} onChange={setGoldItems} currencyConfig={currencyConfig} />
+        )}
+
+        {/* Yearly Records History */}
         {activeTab === "history" && (
           <YearlyHistoryView
             savedCalculations={savedCalculations}
@@ -354,6 +455,30 @@ export default function Page() {
         {/* Tab 3: Zakat Rules & Guide */}
         {activeTab === "guide" && <ZakatGuideModal />}
       </main>
+
+      {/* Print-only balance sheet (hidden on screen) */}
+      <BalanceSheetPrint
+        assets={[
+          ...assets,
+          ...goldItems.map((g) => ({
+            ...g,
+            name: `${g.name || "Gold item"} (${Number(g.weightGrams) || 0}g)`,
+          })),
+        ]}
+        liabilities={liabilities}
+        currencyConfig={currencyConfig}
+        year={selectedYear}
+        hijriYear={hijriYear}
+        nisabStandard={nisabStandard}
+        nisabThreshold={nisabThreshold}
+        assetTotal={assetTotal}
+        liabilityTotal={liabilityTotal}
+        netWorth={netWorth}
+        zakatDue={zakatDue}
+        isEligible={isEligible}
+        notes={notes}
+        userName={user?.name || user?.email}
+      />
 
       {/* Footer */}
       <footer className="mt-12 py-8 bg-white border-t border-slate-200 text-center text-xs text-slate-500 no-print">
@@ -381,7 +506,7 @@ export default function Page() {
         isOpen={goldModalOpen}
         onClose={() => setGoldModalOpen(false)}
         currencyConfig={currencyConfig}
-        goldPricePerGram={goldPrice}
+        goldPricePerGram={goldPrice / GOLD_PRICE_PURITY} // modal applies karat purity itself, so give it the pure-gold rate
         silverPricePerGram={silverPrice}
         onApplyValue={handleApplyMetalValue}
       />
