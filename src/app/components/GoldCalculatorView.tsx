@@ -1,18 +1,24 @@
 "use client";
 
-import { Plus, Trash2, Gem } from "lucide-react";
+import { Plus, Trash2, Gem, ArrowLeft } from "lucide-react";
 import { CurrencyConfig, FinanceItem } from "@/types/zakat";
 
 interface GoldCalculatorViewProps {
   items: FinanceItem[];
   onChange: (items: FinanceItem[]) => void;
   currencyConfig: CurrencyConfig;
+  onGoToCalculator: () => void;
 }
 
 const inputClass =
   "w-full px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800";
 
-export default function GoldCalculatorView({ items, onChange, currencyConfig }: GoldCalculatorViewProps) {
+export default function GoldCalculatorView({
+  items,
+  onChange,
+  currencyConfig,
+  onGoToCalculator,
+}: GoldCalculatorViewProps) {
   const fmt = (n: number) =>
     n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -123,6 +129,15 @@ export default function GoldCalculatorView({ items, onChange, currencyConfig }: 
         >
           <Plus className="w-4 h-4" />
           Add gold item
+        </button>
+
+        <button
+          type="button"
+          onClick={onGoToCalculator}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-slate-950 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 rounded-xl shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Go to Calculator
         </button>
       </div>
 

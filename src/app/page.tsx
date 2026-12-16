@@ -98,11 +98,16 @@ export default function Page() {
   }, [currency, livePrices]);
 
   // Load session & calculations on mount
+  // Set when an existing session is restored on page load, so the saved
+  // calculation for the current year is loaded back into the inputs once.
+  const restoreSavedYear = useRef(false);
+
   const fetchSession = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me");
       if (res.ok) {
         const data = await res.json();
+        if (data.user) restoreSavedYear.current = true;
         setUser(data.user);
       }
     } catch (e) {
@@ -216,24 +221,38 @@ export default function Page() {
     }
   };
 
-  const handleLoadCalculation = (calc: SavedCalculation) => {
-    setSelectedYear(calc.year);
-    if (calc.hijriYear) setHijriYear(calc.hijriYear);
-    if (calc.currency && CURRENCIES[calc.currency] && calc.currency !== currency) {
-      // Currency change triggers a price refresh; keep the saved prices instead
-      pendingSavedPrices.current = { gold: calc.goldPrice, silver: calc.silverPrice };
-      setCurrency(calc.currency);
-    }
-    if (calc.nisabStandard) setNisabStandard(calc.nisabStandard as NisabStandard);
-    if (calc.goldPrice) setGoldPrice(calc.goldPrice);
-    if (calc.silverPrice) setSilverPrice(calc.silverPrice);
-    if (calc.notes) setNotes(calc.notes);
-    if (calc.assets && Array.isArray(calc.assets)) {
-      setAssets(calc.assets.filter((a) => a.weightGrams === undefined));
-      setGoldItems(calc.assets.filter((a) => a.weightGrams !== undefined));
-    }
-    if (calc.liabilities && Array.isArray(calc.liabilities)) setLiabilities(calc.liabilities);
+  const applyCalculation = useCallback(
+    (calc: SavedCalculation) => {
+      setSelectedYear(calc.year);
+      if (calc.hijriYear) setHijriYear(calc.hijriYear);
+      if (calc.currency && CURRENCIES[calc.currency] && calc.currency !== currency) {
+        // Currency change triggers a price refresh; keep the saved prices instead
+        pendingSavedPrices.current = { gold: calc.goldPrice, silver: calc.silverPrice };
+        setCurrency(calc.currency);
+      }
+      if (calc.nisabStandard) setNisabStandard(calc.nisabStandard as NisabStandard);
+      if (calc.goldPrice) setGoldPrice(calc.goldPrice);
+      if (calc.silverPrice) setSilverPrice(calc.silverPrice);
+      if (calc.notes) setNotes(calc.notes);
+      if (calc.assets && Array.isArray(calc.assets)) {
+        setAssets(calc.assets.filter((a) => a.weightGrams === undefined));
+        setGoldItems(calc.assets.filter((a) => a.weightGrams !== undefined));
+      }
+      if (calc.liabilities && Array.isArray(calc.liabilities)) setLiabilities(calc.liabilities);
+    },
+    [currency]
+  );
 
+  // After a page refresh, restore the saved calculation for the current year
+  useEffect(() => {
+    if (!restoreSavedYear.current || savedCalculations.length === 0) return;
+    restoreSavedYear.current = false;
+    const calc = savedCalculations.find((c) => c.year === currentYear);
+    if (calc) applyCalculation(calc);
+  }, [savedCalculations, currentYear, applyCalculation]);
+
+  const handleLoadCalculation = (calc: SavedCalculation) => {
+    applyCalculation(calc);
     setActiveTab("calculator");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -346,6 +365,8 @@ export default function Page() {
               setNotes={setNotes}
               savedCalculations={savedCalculations}
               onLoadYearData={handleLoadCalculation}
+              zakatDue={zakatDue}
+              currencySymbol={currencyConfig.symbol}
             />
 
             <NisabCalculatorCard
@@ -437,7 +458,12 @@ export default function Page() {
 
         {/* Gold line items */}
         {activeTab === "gold" && (
-          <GoldCalculatorView items={goldItems} onChange={setGoldItems} currencyConfig={currencyConfig} />
+          <GoldCalculatorView
+            items={goldItems}
+            onChange={setGoldItems}
+            currencyConfig={currencyConfig}
+            onGoToCalculator={() => setActiveTab("calculator")}
+          />
         )}
 
         {/* Yearly Records History */}

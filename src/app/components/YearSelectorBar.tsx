@@ -12,6 +12,8 @@ interface YearSelectorBarProps {
   setNotes: (notes: string) => void;
   savedCalculations: SavedCalculation[];
   onLoadYearData: (calculation: SavedCalculation) => void;
+  zakatDue: number;
+  currencySymbol: string;
 }
 
 export default function YearSelectorBar({
@@ -23,6 +25,8 @@ export default function YearSelectorBar({
   setNotes,
   savedCalculations,
   onLoadYearData,
+  zakatDue,
+  currencySymbol,
 }: YearSelectorBarProps) {
   const currentYearCalc = savedCalculations.find((c) => c.year === selectedYear);
   const availableYears = [2026, 2025, 2024, 2023, 2022, 2021, 2020];
@@ -117,6 +121,15 @@ export default function YearSelectorBar({
             />
           </div>
         </div>
+      </div>
+
+      {/* Calculated Zakat Due */}
+      <div className="mt-4 pt-3 border-t border-slate-200 text-center text-sm sm:text-base font-bold text-emerald-900">
+        Calculated Zakat Due (2.5% of Net Wealth){" "}
+        <span className="text-base sm:text-lg font-extrabold text-emerald-700">
+          {currencySymbol}{" "}
+          {zakatDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
       </div>
     </div>
   );
