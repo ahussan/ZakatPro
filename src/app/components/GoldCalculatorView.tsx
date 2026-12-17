@@ -10,9 +10,6 @@ interface GoldCalculatorViewProps {
   onGoToCalculator: () => void;
 }
 
-const inputClass =
-  "w-full px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800";
-
 export default function GoldCalculatorView({
   items,
   onChange,
@@ -61,32 +58,30 @@ export default function GoldCalculatorView({
           <p className="text-center text-xs text-slate-400 py-6">No gold items yet.</p>
         )}
 
+        {items.length > 0 && (
+          <div className="hidden sm:flex items-center gap-2 px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span className="flex-1">Item Description</span>
+            <span className="w-28 sm:w-32 text-right pr-2">Weight (g)</span>
+            <span className="w-32 sm:w-40 text-right pr-2">Value ({currencyConfig.code})</span>
+            <span className="w-8 shrink-0"></span>
+          </div>
+        )}
+
         {items.map((item, index) => {
           const grams = Number(item.weightGrams) || 0;
           const amount = Number(item.amount) || 0;
           return (
-            <div key={item.id} className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-2">
+            <div key={item.id} className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1.5">
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   placeholder="Item (e.g. Ring, Necklace)"
                   value={item.name}
                   onChange={(e) => update(index, { name: e.target.value })}
-                  className={inputClass}
+                  className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
                 />
-                <button
-                  type="button"
-                  onClick={() => onChange(items.filter((_, i) => i !== index))}
-                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                  title="Remove item"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="text-[10px] text-slate-500 block mb-0.5">Weight (grams)</span>
+                <div className="relative w-24 sm:w-28 md:w-32 shrink-0">
                   <input
                     type="number"
                     min="0"
@@ -94,12 +89,16 @@ export default function GoldCalculatorView({
                     placeholder="0"
                     value={grams === 0 ? "" : grams}
                     onChange={(e) => update(index, { weightGrams: parseFloat(e.target.value) || 0 })}
-                    className={`${inputClass} text-right`}
+                    className="w-full pr-6 pl-2.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800 text-right font-medium"
                   />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium pointer-events-none">
+                    g
+                  </span>
                 </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 block mb-0.5">
-                    Value ({currencyConfig.symbol} {currencyConfig.code})
+
+                <div className="relative w-28 sm:w-32 md:w-40 shrink-0">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold pointer-events-none">
+                    {currencyConfig.symbol}
                   </span>
                   <input
                     type="number"
@@ -108,13 +107,22 @@ export default function GoldCalculatorView({
                     placeholder="0"
                     value={amount === 0 ? "" : amount}
                     onChange={(e) => update(index, { amount: parseFloat(e.target.value) || 0 })}
-                    className={`${inputClass} text-right font-semibold`}
+                    className="w-full pl-6 sm:pl-7 pr-2.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-900 text-right font-semibold"
                   />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => onChange(items.filter((_, i) => i !== index))}
+                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                  title="Remove item"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
 
               {grams > 0 && amount > 0 && (
-                <p className="text-[11px] text-slate-500 text-right">
+                <p className="text-[11px] text-slate-500 text-right pr-1">
                   = {currencyConfig.symbol} {fmt(amount / grams)} per gram
                 </p>
               )}

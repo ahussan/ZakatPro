@@ -99,9 +99,68 @@ export default function Page() {
   }, [currency, livePrices]);
 
   // Load session & calculations on mount
-  // Set when an existing session is restored on page load, so the saved
-  // calculation for the current year is loaded back into the inputs once.
+  // Set when an existing session is restored on page load or user logs in,
+  // so the saved calculation for the selected year is loaded back into the inputs.
   const restoreSavedYear = useRef(false);
+  const pendingSave = useRef(false);
+  const initialLoadDone = useRef(false);
+
+  // Restore local draft from localStorage on mount (for guest or offline persistence)
+  useEffect(() => {
+    if (initialLoadDone.current) return;
+    initialLoadDone.current = true;
+    try {
+      const raw = localStorage.getItem(`zakath_draft_${selectedYear}`);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (draft.assets && Array.isArray(draft.assets)) setAssets(draft.assets);
+        if (draft.goldItems && Array.isArray(draft.goldItems)) setGoldItems(draft.goldItems);
+        if (draft.liabilities && Array.isArray(draft.liabilities)) setLiabilities(draft.liabilities);
+        if (draft.notes !== undefined) setNotes(draft.notes);
+        if (draft.currency && CURRENCIES[draft.currency]) setCurrency(draft.currency);
+        if (draft.nisabStandard) setNisabStandard(draft.nisabStandard);
+        if (draft.goldPrice) setGoldPrice(draft.goldPrice);
+        if (draft.silverPrice) setSilverPrice(draft.silverPrice);
+        if (draft.hijriYear) setHijriYear(draft.hijriYear);
+      }
+    } catch (e) {
+      console.error("Error reading draft from localStorage:", e);
+    }
+  }, [selectedYear]);
+
+  // Save local draft whenever inputs change so data is never lost on refresh or logout
+  useEffect(() => {
+    if (!initialLoadDone.current) return;
+    try {
+      const draft = {
+        year: selectedYear,
+        hijriYear,
+        currency,
+        nisabStandard,
+        goldPrice,
+        silverPrice,
+        notes,
+        assets,
+        goldItems,
+        liabilities,
+        updatedAt: Date.now(),
+      };
+      localStorage.setItem(`zakath_draft_${selectedYear}`, JSON.stringify(draft));
+    } catch (e) {
+      console.error("Error saving draft to localStorage:", e);
+    }
+  }, [
+    selectedYear,
+    hijriYear,
+    currency,
+    nisabStandard,
+    goldPrice,
+    silverPrice,
+    notes,
+    assets,
+    goldItems,
+    liabilities,
+  ]);
 
   const fetchSession = useCallback(async () => {
     try {
@@ -164,15 +223,6 @@ export default function Page() {
       setUser(null);
       setSavedCalculations([]);
       restoreSavedYear.current = false;
-
-      // Clear the form so the previous user's data isn't left on screen
-      setAssets(DEFAULT_ASSETS);
-      setGoldItems([]);
-      setLiabilities(DEFAULT_LIABILITIES);
-      setNotes("");
-      setNisabStandard("GOLD");
-      setSelectedYear(currentYear);
-      setHijriYear(currentYear - 579);
       setSaveStatusMessage(null);
       setActiveTab("calculator");
     } catch (e) {
@@ -180,8 +230,13 @@ export default function Page() {
     }
   };
 
-  const handleSaveCalculation = async () => {
-    if (!user) {
+  const handleSaveCalculation = async (activeUser?: UserSession | null) => {
+    const currentUser =
+      activeUser && typeof activeUser === "object" && "id" in activeUser
+        ? activeUser
+        : user;
+    if (!currentUser) {
+      pendingSave.current = true;
       setAuthModalOpen(true);
       return;
     }
@@ -256,16 +311,18 @@ export default function Page() {
     [currency]
   );
 
-  // After a page refresh, restore the saved calculation for the current year
+  // Restore the saved calculation for the selected year on load or login
   useEffect(() => {
     if (!restoreSavedYear.current || savedCalculations.length === 0) return;
     restoreSavedYear.current = false;
-    const calc = savedCalculations.find((c) => c.year === currentYear);
+    const calc =
+      savedCalculations.find((c) => c.year === selectedYear) ||
+      savedCalculations.find((c) => c.year === currentYear);
     if (calc) applyCalculation(calc);
-  }, [savedCalculations, currentYear, applyCalculation]);
+  }, [savedCalculations, selectedYear, currentYear, applyCalculation]);
 
   // Switching year loads that year's saved calculation if there is one;
-  // otherwise the inputs are reset to their zero defaults.
+  // otherwise checks for a local draft before resetting to defaults.
   const handleYearChange = (year: number) => {
     setSelectedYear(year);
     setHijriYear(year - 579); // Approximate Gregorian to Hijri offset
@@ -273,6 +330,21 @@ export default function Page() {
     if (saved) {
       applyCalculation(saved);
     } else {
+      try {
+        const raw = localStorage.getItem(`zakath_draft_${year}`);
+        if (raw) {
+          const draft = JSON.parse(raw);
+          setAssets(draft.assets || DEFAULT_ASSETS);
+          setGoldItems(draft.goldItems || []);
+          setLiabilities(draft.liabilities || DEFAULT_LIABILITIES);
+          setNotes(draft.notes || "");
+          if (draft.currency && CURRENCIES[draft.currency]) setCurrency(draft.currency);
+          if (draft.nisabStandard) setNisabStandard(draft.nisabStandard);
+          return;
+        }
+      } catch (e) {
+        console.error("Error reading year draft:", e);
+      }
       setAssets(DEFAULT_ASSETS);
       setGoldItems([]);
       setLiabilities(DEFAULT_LIABILITIES);
@@ -308,7 +380,16 @@ export default function Page() {
     try {
       const res = await fetch(`/api/calculations/${id}`, { method: "DELETE" });
       if (res.ok) {
+        try {
+          localStorage.removeItem(`zakath_draft_${year}`);
+        } catch {}
         await fetchCalculations();
+        if (selectedYear === year) {
+          setAssets(DEFAULT_ASSETS);
+          setGoldItems([]);
+          setLiabilities(DEFAULT_LIABILITIES);
+          setNotes("");
+        }
       }
     } catch (e) {
       console.error("Delete calculation error:", e);
@@ -321,6 +402,11 @@ export default function Page() {
       setGoldItems([]);
       setLiabilities(DEFAULT_LIABILITIES);
       setNotes("");
+      try {
+        localStorage.removeItem(`zakath_draft_${selectedYear}`);
+      } catch (e) {
+        console.error("Error removing draft:", e);
+      }
     }
   };
 
@@ -415,7 +501,7 @@ export default function Page() {
             <div className="max-w-3xl mx-auto">
               <div className="mb-4 no-print">
                 <button
-                  onClick={handleSaveCalculation}
+                  onClick={() => handleSaveCalculation()}
                   disabled={isSaving}
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-emerald-500/20 disabled:opacity-50 transition-all cursor-pointer"
                 >
@@ -509,7 +595,7 @@ export default function Page() {
               currencyConfig={currencyConfig}
               year={selectedYear}
               user={user}
-              onSave={handleSaveCalculation}
+              onSave={() => handleSaveCalculation()}
               onReset={handleReset}
               onPrint={handlePrint}
               isSaving={isSaving}
@@ -583,9 +669,18 @@ export default function Page() {
       {/* Modals */}
       <AuthModal
         isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => {
+          setAuthModalOpen(false);
+          pendingSave.current = false;
+        }}
         onSuccess={(newUser) => {
           setUser(newUser);
+          if (pendingSave.current) {
+            pendingSave.current = false;
+            handleSaveCalculation(newUser);
+          } else {
+            restoreSavedYear.current = true;
+          }
           fetchCalculations();
         }}
       />
