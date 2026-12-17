@@ -2,7 +2,6 @@ import { CurrencyConfig, FinanceItem } from "@/types/zakat";
 
 export const CURRENCIES: Record<string, CurrencyConfig> = {
   USD: { code: "USD", symbol: "$", name: "US Dollar", defaultGoldPrice: 85.0, defaultSilverPrice: 1.05 },
-  BDT: { code: "BDT", symbol: "৳", name: "Bangladeshi Taka", defaultGoldPrice: 10200.0, defaultSilverPrice: 125.0 },
 };
 
 export const SILVER_NISAB_GRAMS = 595; // 595 grams of silver

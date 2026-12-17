@@ -97,6 +97,7 @@ export default function NisabCalculatorCard({
             >
               <div className="flex items-center justify-between">
                 <span>Gold (85g)</span>
+                {nisabStandard === "GOLD" && <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.2 rounded-md font-bold">Standard</span>}
               </div>
               <p className={`text-[10px] mt-0.5 ${nisabStandard === "GOLD" ? "text-amber-100" : "text-slate-500"}`}>
                 Classical Gold Standard

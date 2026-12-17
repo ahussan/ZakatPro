@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Save } from "lucide-react";
 import Navbar from "./components/Navbar";
 import Header from "./components/Header";
 import NisabCalculatorCard from "./components/NisabCalculatorCard";
@@ -43,7 +44,7 @@ export default function Page() {
   // Currency & Nisab States
   const [currency, setCurrency] = useState<string>("USD");
   const currencyConfig = CURRENCIES[currency] || CURRENCIES.USD;
-  const [nisabStandard, setNisabStandard] = useState<NisabStandard>("SILVER");
+  const [nisabStandard, setNisabStandard] = useState<NisabStandard>("GOLD");
   const [silverPrice, setSilverPrice] = useState<number>(currencyConfig.defaultSilverPrice);
   const [goldPrice, setGoldPrice] = useState<number>(currencyConfig.defaultGoldPrice);
 
@@ -162,6 +163,18 @@ export default function Page() {
       await fetch("/api/auth/logout", { method: "POST" });
       setUser(null);
       setSavedCalculations([]);
+      restoreSavedYear.current = false;
+
+      // Clear the form so the previous user's data isn't left on screen
+      setAssets(DEFAULT_ASSETS);
+      setGoldItems([]);
+      setLiabilities(DEFAULT_LIABILITIES);
+      setNotes("");
+      setNisabStandard("GOLD");
+      setSelectedYear(currentYear);
+      setHijriYear(currentYear - 579);
+      setSaveStatusMessage(null);
+      setActiveTab("calculator");
     } catch (e) {
       console.error("Logout error:", e);
     }
@@ -233,7 +246,7 @@ export default function Page() {
       if (calc.nisabStandard) setNisabStandard(calc.nisabStandard as NisabStandard);
       if (calc.goldPrice) setGoldPrice(calc.goldPrice);
       if (calc.silverPrice) setSilverPrice(calc.silverPrice);
-      if (calc.notes) setNotes(calc.notes);
+      setNotes(calc.notes ?? "");
       if (calc.assets && Array.isArray(calc.assets)) {
         setAssets(calc.assets.filter((a) => a.weightGrams === undefined));
         setGoldItems(calc.assets.filter((a) => a.weightGrams !== undefined));
@@ -265,6 +278,20 @@ export default function Page() {
       setLiabilities(DEFAULT_LIABILITIES);
       setNotes("");
     }
+  };
+
+  // Roll over: copy a past year's assets, liabilities and gold into the form while
+  // staying on the selected year. Prices, currency, nisab standard and notes are kept.
+  const handleCopyFromYear = (calc: SavedCalculation) => {
+    if (Array.isArray(calc.assets)) {
+      setAssets(calc.assets.filter((a) => a.weightGrams === undefined));
+      setGoldItems(calc.assets.filter((a) => a.weightGrams !== undefined));
+    }
+    if (Array.isArray(calc.liabilities)) setLiabilities(calc.liabilities);
+    setSaveStatusMessage(
+      `Copied Year ${calc.year} numbers into Year ${selectedYear}. Review, then save.`
+    );
+    setTimeout(() => setSaveStatusMessage(null), 4000);
   };
 
   const handleLoadCalculation = (calc: SavedCalculation) => {
@@ -379,27 +406,33 @@ export default function Page() {
               notes={notes}
               setNotes={setNotes}
               savedCalculations={savedCalculations}
-              onLoadYearData={handleLoadCalculation}
+              onCopyFromYear={handleCopyFromYear}
               zakatDue={zakatDue}
               currencySymbol={currencyConfig.symbol}
             />
 
-            <NisabCalculatorCard
-              nisabStandard={nisabStandard}
-              setNisabStandard={setNisabStandard}
-              silverPrice={silverPrice}
-              setSilverPrice={setSilverPrice}
-              goldPrice={goldPrice}
-              setGoldPrice={setGoldPrice}
-              currencyConfig={currencyConfig}
-              netWorth={netWorth}
-              nisabThreshold={nisabThreshold}
-              isEligible={isEligible}
-              onOpenGoldModal={() => setGoldModalOpen(true)}
-            />
-
             {/* Assets / Liabilities tabs */}
             <div className="max-w-3xl mx-auto">
+              <div className="mb-4 no-print">
+                <button
+                  onClick={handleSaveCalculation}
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-emerald-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  {isSaving
+                    ? "Saving to Cloud..."
+                    : user
+                    ? `Save Year ${selectedYear} Calculation`
+                    : "Sign In & Save Calculation"}
+                </button>
+                {saveStatusMessage && (
+                  <div className="mt-2 p-3 text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl">
+                    {saveStatusMessage}
+                  </div>
+                )}
+              </div>
+
               <div role="tablist" className="flex gap-1 border-b border-slate-200 mb-4 no-print">
                 {(
                   [
@@ -450,6 +483,20 @@ export default function Page() {
                 />
               )}
             </div>
+
+            <NisabCalculatorCard
+              nisabStandard={nisabStandard}
+              setNisabStandard={setNisabStandard}
+              silverPrice={silverPrice}
+              setSilverPrice={setSilverPrice}
+              goldPrice={goldPrice}
+              setGoldPrice={setGoldPrice}
+              currencyConfig={currencyConfig}
+              netWorth={netWorth}
+              nisabThreshold={nisabThreshold}
+              isEligible={isEligible}
+              onOpenGoldModal={() => setGoldModalOpen(true)}
+            />
 
             {/* Results & Actions Summary */}
             <CalculationSummary

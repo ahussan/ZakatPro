@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       year,
       hijriYear,
       currency = "USD",
-      nisabStandard = "SILVER",
+      nisabStandard = "GOLD",
       goldPrice = 0,
       silverPrice = 0,
       nisabThreshold = 0,

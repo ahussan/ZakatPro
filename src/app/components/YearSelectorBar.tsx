@@ -10,7 +10,7 @@ interface YearSelectorBarProps {
   notes: string;
   setNotes: (notes: string) => void;
   savedCalculations: SavedCalculation[];
-  onLoadYearData: (calculation: SavedCalculation) => void;
+  onCopyFromYear: (calculation: SavedCalculation) => void;
   zakatDue: number;
   currencySymbol: string;
 }
@@ -22,11 +22,12 @@ export default function YearSelectorBar({
   notes,
   setNotes,
   savedCalculations,
-  onLoadYearData,
+  onCopyFromYear,
   zakatDue,
   currencySymbol,
 }: YearSelectorBarProps) {
   const currentYearCalc = savedCalculations.find((c) => c.year === selectedYear);
+  const copyableCalculations = savedCalculations.filter((c) => c.year !== selectedYear);
   const availableYears = [2026, 2025, 2024, 2023, 2022, 2021, 2020];
 
   return (
@@ -79,23 +80,23 @@ export default function YearSelectorBar({
           </div>
         </div>
 
-        {/* Load Existing or Add Notes */}
+        {/* Copy from a past year or Add Notes */}
         <div className="flex flex-wrap items-center gap-2">
-          {savedCalculations.length > 0 && (
+          {copyableCalculations.length > 0 && (
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 hidden sm:inline">Load from:</span>
+              <span className="text-xs text-slate-500 hidden sm:inline">Copy from:</span>
               <select
                 onChange={(e) => {
-                  const found = savedCalculations.find((c) => c.year === parseInt(e.target.value));
-                  if (found) onLoadYearData(found);
+                  const found = copyableCalculations.find((c) => c.year === parseInt(e.target.value));
+                  if (found) onCopyFromYear(found);
                 }}
-                defaultValue=""
+                value=""
                 className="bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 cursor-pointer focus:outline-hidden"
               >
                 <option value="" disabled>
-                  Load Past Year Baseline...
+                  Copy numbers from a past year...
                 </option>
-                {savedCalculations.map((c) => (
+                {copyableCalculations.map((c) => (
                   <option key={c.id} value={c.year}>
                     Year {c.year} ({c.currency} {c.zakatDue.toLocaleString()})
                   </option>
