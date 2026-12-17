@@ -5,9 +5,8 @@ import { SavedCalculation } from "@/types/zakat";
 
 interface YearSelectorBarProps {
   selectedYear: number;
-  setSelectedYear: (year: number) => void;
+  onYearChange: (year: number) => void;
   hijriYear: number;
-  setHijriYear: (year: number) => void;
   notes: string;
   setNotes: (notes: string) => void;
   savedCalculations: SavedCalculation[];
@@ -18,9 +17,8 @@ interface YearSelectorBarProps {
 
 export default function YearSelectorBar({
   selectedYear,
-  setSelectedYear,
+  onYearChange,
   hijriYear,
-  setHijriYear,
   notes,
   setNotes,
   savedCalculations,
@@ -47,11 +45,7 @@ export default function YearSelectorBar({
               <div className="flex items-center gap-2 mt-0.5">
                 <select
                   value={selectedYear}
-                  onChange={(e) => {
-                    const newYear = parseInt(e.target.value);
-                    setSelectedYear(newYear);
-                    setHijriYear(newYear - 579); // Approximate Gregorian to Hijri offset
-                  }}
+                  onChange={(e) => onYearChange(parseInt(e.target.value))}
                   className="bg-slate-50 hover:bg-slate-100 text-slate-900 text-sm font-bold px-3 py-1.5 rounded-xl border border-slate-200 cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                 >
                   {availableYears.map((yr) => (

@@ -251,6 +251,22 @@ export default function Page() {
     if (calc) applyCalculation(calc);
   }, [savedCalculations, currentYear, applyCalculation]);
 
+  // Switching year loads that year's saved calculation if there is one;
+  // otherwise the inputs are reset to their zero defaults.
+  const handleYearChange = (year: number) => {
+    setSelectedYear(year);
+    setHijriYear(year - 579); // Approximate Gregorian to Hijri offset
+    const saved = savedCalculations.find((c) => c.year === year);
+    if (saved) {
+      applyCalculation(saved);
+    } else {
+      setAssets(DEFAULT_ASSETS);
+      setGoldItems([]);
+      setLiabilities(DEFAULT_LIABILITIES);
+      setNotes("");
+    }
+  };
+
   const handleLoadCalculation = (calc: SavedCalculation) => {
     applyCalculation(calc);
     setActiveTab("calculator");
@@ -358,9 +374,8 @@ export default function Page() {
 
             <YearSelectorBar
               selectedYear={selectedYear}
-              setSelectedYear={setSelectedYear}
+              onYearChange={handleYearChange}
               hijriYear={hijriYear}
-              setHijriYear={setHijriYear}
               notes={notes}
               setNotes={setNotes}
               savedCalculations={savedCalculations}
